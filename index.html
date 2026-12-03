@@ -1,0 +1,504 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#0B0D10">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>P4 ギミックナビ</title>
+<style>
+  :root {
+    --bg: #0B0D10;
+    --surface: #15181C;
+    --surface-variant: #20242A;
+    --on-surface: #EDEDED;
+    --on-surface-variant: #C7CBD1;
+    --accent: #FFC107;
+    --accent-off: #5A5A5A;
+    --honto: #2E7D32;
+    --uso: #B71C1C;
+    --early: #1565C0;
+    --late: #6A1B9A;
+    --close: #424242;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%;
+    background: var(--bg); color: var(--on-surface);
+    font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Yu Gothic UI", sans-serif;
+    overflow: hidden; touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  #app {
+    height: 100vh; height: 100dvh;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+    display: flex; flex-direction: column;
+    max-width: 640px; margin: 0 auto;
+  }
+  button { font-family: inherit; cursor: pointer; border: none; color: inherit; }
+  button:active { filter: brightness(1.2); }
+
+  /* ---- ウィザード ---- */
+  .topbar { display: flex; justify-content: space-between; align-items: center; min-height: 40px; }
+  .text-btn { background: none; color: var(--accent); font-size: 14px; padding: 8px 10px; border-radius: 20px; }
+  .text-btn[disabled] { visibility: hidden; }
+  .progress { font-size: 14px; font-weight: bold; color: var(--on-surface-variant); }
+  .title { font-size: 24px; font-weight: bold; margin: 16px 0 0; }
+  .subtitle { font-size: 14px; color: var(--on-surface-variant); margin: 6px 0 0; }
+  .choices { flex: 1; min-height: 0; margin-top: 20px; display: flex; flex-direction: column; gap: 16px; }
+  .choices.grid { gap: 12px; }
+  .row { flex: 1; min-height: 0; display: flex; gap: 12px; }
+  .big-btn {
+    flex: 1; min-height: 0; width: 100%;
+    border-radius: 20px; font-size: 30px; font-weight: bold; color: #fff;
+  }
+  .icon-btn {
+    flex: 1; min-width: 0; min-height: 0;
+    border-radius: 20px; padding: 12px;
+    background: var(--surface-variant); color: var(--on-surface-variant);
+    border: 1px solid rgba(199, 203, 209, 0.3);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .icon-btn .icons { display: flex; gap: 6px; margin-bottom: 10px; }
+  .icon-btn img { width: 72px; height: 72px; object-fit: contain; }
+  .icon-btn.multi img { width: 56px; height: 56px; }
+  .icon-btn .label { font-size: 18px; font-weight: bold; text-align: center; white-space: pre-line; }
+  .icon-btn.colored { color: #fff; border-color: transparent; }
+
+  /* ---- タイムライン ---- */
+  .result-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .result-head h1 { font-size: 22px; margin: 0; }
+  .close-btn { background: var(--close); color: #fff; font-size: 14px; padding: 10px 16px; border-radius: 20px; white-space: nowrap; }
+  .timeline { flex: 3; min-height: 0; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .card {
+    flex: 1; min-height: 0; display: flex; border-radius: 12px; overflow: hidden;
+    background: var(--surface);
+  }
+  .card.pending { background: rgba(32, 36, 42, 0.5); }
+  .card .bar { width: 4px; flex: none; background: var(--accent); }
+  .card.pending .bar { background: var(--accent-off); }
+  .card .body {
+    flex: 1; min-width: 0; padding: 6px 12px;
+    display: flex; flex-direction: column; justify-content: center;
+  }
+  .card .small {
+    font-size: 10px; color: var(--on-surface-variant);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .card .primary { font-size: 18px; font-weight: bold; margin-top: 2px; line-height: 1.25; }
+  .card.pending .primary { font-size: 14.4px; color: var(--on-surface-variant); }
+  .card .line { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+  .timeline.rows-5 .primary { font-size: 21px; }
+  .timeline.rows-5 .small { font-size: 12px; }
+  .timeline.rows-4 .primary { font-size: 26px; }
+  .timeline.rows-4 .small { font-size: 12px; }
+  @media (min-height: 760px) {
+    .timeline .primary { font-size: 22px; }
+    .timeline .small { font-size: 12px; }
+  }
+
+  .memo { flex: 1; min-height: 0; margin-top: 12px; display: flex; gap: 12px; }
+  .memo-btn {
+    flex: 1; min-width: 0; border-radius: 16px; padding: 8px; color: #fff;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .memo-btn svg { width: 44px; height: 44px; flex: none; }
+  .memo-btn .txt { display: flex; flex-direction: column; align-items: center; }
+  .memo-btn .name { font-size: 16px; font-weight: bold; }
+  .memo-btn .val { font-size: 24px; font-weight: bold; white-space: nowrap; }
+
+  .honto { background: var(--honto); }
+  .uso { background: var(--uso); }
+  .early { background: var(--early); }
+  .late { background: var(--late); }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+'use strict';
+
+/* =========================================================
+ * アイコン（Android版 res/drawable の画像を埋め込み）
+ * ========================================================= */
+const ICON = {
+  fork: 'data:image/webp;base64,UklGRpQEAABXRUJQVlA4WAoAAAAQAAAAJwAALwAAQUxQSJ8BAAABuTJE9D8McgQAUiSlqmVczt0lPTTm7cQOH3Bfd+vpLhxmU6w6YgIm4PJN1xVSmkTAr0eO1dP22BO3pZSKgUC9RAlUhu6Y6fFzFQfVQAROFbx2pcfwFhNQqxDgVaU1Y1NIADUji2MliyAGqCYCHEkb00KAgNqRw4wYLCVBBPzmTdCyeIfRUqCUsUBQfUQSgEIcUhvylbn3VpQsj2oikjLUck9u17qE4R1Gv4gIrAQWBhpG7jLWnNhCHFAnErqe4cBTbTO8rrBrVWjOcAj6CYIkJVLp+qCvaS6yoaHlDW/tObejZEkCID+BgGMJQ03PvEZ2rVLI0Ed+SJFAaduunDRXcX5AkCKk660PeixEAgpg5go3tL3GoX0HViWQJgHyLeQYPNXyxisT67wGvmv0fNQ3Qhxlza4dBccggBkFpKGGF5qcBJLAj5KKdxqaPpoJbdiyKqIJCLC1wF1t743lDqTAT8+09U0NzDiJVWtYQwtzDR9NRDKFmIJ+jnluos13GJGMphCrMjSmrPIZBfzSyoIxNtA3MmMRxJwqZAQgoB8BAFZQOCDOAgAA0A0AnQEqKAAwAD5tLJNHJCIhoSq1XACADYlsAJ0zEvi47fpcxNhN7dK7NvQA6XCsoeDvh4Sxvg7Ve6AcFC7+YPgCYYnKlMuLW859vq3b9U6Y+bX/84f5EVkfv+ONbg+QLGgn3lab0xyDNPMb4CQpCmtX/T5lZDAA/v325O0n/0ZFDdCG6NrG+OSeb22yBvjXTyLc9xQiRpV4Ijd+a206LkkYxwRa39H35PPWnFoEk/XNjua7G8ahuWwV7UyMqWdddAy+TLWPuerU5rKI//+jovRXhyNruZElB51beR86oZrjQP/zaPDjtf5lGCHeQ0+/W2U6NABVuqyuHFHkWt8yOxOaeTDJYBsAT9cDDCS2kMlnr5royYvljQqb2/JvGujp/fdU4SyxllLDzEf8aTFY2t+/7AzQh6Uu/L8tR89bCsugxiJ0kqbg666nQMihg76RuQoeRKx+lATQCsrqv3cx0A8M/FoWwA1FL0iWOhUydy91F979A0hkpuJdUe6P2oSE0R2JTDiYHNj+yNakPVK4gMLidz1Zm1dXKdZqBq6WXptUHSJL0RQNnPaepGF0oTzlWMZ8FFSoZNQW3kK7UA86HNTLVBhsRJkTe/acDK7/i5uFveRUy/Z+lGyy56deMK2jF5LQi5tfal3Rc5KzyuQOz+c095Ii25l36FEc53b37nRMVFOsGpgUwzxTAUavJ2+ZrDnZbwaPgD7TD74BqVjMDO2HXhafiMdy9RT5edXneBm/WnBdVvLxyy16/FlLBQSnoLcjJWuW7rSTuUlAbaYOomDshSk8Q0ZeTwA8+cbXcLcOzqsb3Q5KuSzU0q+VVZK+PZajHcXqzJkch3n9z0c6ncViV+P6ufacUr/sTiU3rUe1xjZjswIUUsP30dJMRnvcAunBXVYaFHYvvu5Ar3XBO9TM3CFL1Gc8Pofs8ksze1+WdI1jjT73tyGKAKoAAA==',
+  water: 'data:image/webp;base64,UklGRk4DAABXRUJQVlA4WAoAAAAQAAAAJwAALwAAQUxQSKIAAAABgGLb1vLmhkkxczKF+FhmRyqxHUBdPTNzq5gZR4COW8Wsw5ynKyJiAgC0HG83eL1tJ/0MNOcIzt/mkMhRzC5tOnJE2+eoHIxQ2R76N2SSys4AlTNFD43rKGA/btxXEw+lqacGLdlQUdzZiOckqvZ+1G1SjRqtS/W5C6OOkas6DEhRV1FrLS9hlGUwawGcB1XNGFCBURvgO/0rfxkEwGSUEAdWUDgghgIAAJAMAJ0BKigAMAA+bTCTR6QioaEnOAtogA2JbACdMr2B76fx8m7T2J2EN5t0vMb5ueml+gB0uxKwPLO2FH/7St0Zaf3ZtYv6cVwrtg6OB/qDUp/PiAWIYrcb6U7YE6B3iCB4MDbcaLfxnP5fSgAA/vGM/o/Ayb9o2SYTK6Xs+S4Z+/SJ/40lXyz9q01f+GcahrNSEU0c1zIi+J3mJnkFe5PUN2dkRRFaDXmd8f7z7+WGCDA+Mcxu18pn8TxpJmW8v4znhJEny+1u/HaIKds5YYN5VVgrs5Lt1UdeBQQqSy9UpuDQTmBoSiklstSXuxq17cLHuH7mOnFzz9iShS/3zzVm9cChKIfZWbH4bc0rx11EQFQu5VBnYiCQruVNTITMt4L9SmOZxG9VpDeQ4fG/TcW5NWp0bWB3B4F7ZWbJo9yiHNoYQrlO8Kv6sRvV7zYfmnntzSqbKN4p022n5kIqh7Z8GN5Fe/fsX+P+gWdWeJdn/seDHQq/BNsv2+EQLAmmVA9EAMAwXDQ+JmGJiqPpiJ5bj1Z22T3HI0maTA8ZOeX4i2+34iEnk8tzSWkgl2XiSn0OTuX36Gy6tzSBYVHROA7/DbenXpfwIl1kqqtZlcSRwfNPAwmhHIJsbN+mt++1m2ZMtujylBXHouiXmocgx/ZcopawxzAt6gM8Vv++8A8AsmZp8zfpVYXOw72oR/JVr/sJaJ3YwuNGFVa58g7I5LMbk/6FKTVvczf01xJA8c3K/1ePUuDCK36r2oIAzU24Erb73kHvKgYN1zskBKYF0tUPrLyCb51z4X94O3XH9Tr6SgZR8zpDvNFc3WEupV3eLdCPMOazX/y5KUel9rIZm2Xv7fn+oAA=',
+  shinso: 'data:image/webp;base64,UklGRvgCAABXRUJQVlA4WAoAAAAQAAAAJwAALwAAQUxQSKAAAAABgGLb2rLl/m7xz25Js3ePlt0Vd+8kmtsAaAzAfQaQ3SG5vO9DJUTEBABoHOxscd3dK+Nz7JVgAYDtnsJrCZqzV5rRnleiU0NU+nqp9P5/MUll3HVC4yUOVc8jgXU3AFhnee2l8G3smMf1qBQ/lLUvmC0Z8UvDGpvDIBgG9n53XhSDqbB2/otpI5jrZn6y4QXX4OZXp3lwTw/09gyV1fizVlA4IDICAAAQDACdASooADAAPmkmj0WkIiEarAaoQAaEtQBYjgRW3ZrDbQrdtbz1Vk3vt74gDFukTmV/pmI8UN+QxoxJAilu/U8vtQ9GHCLSY8XctZiFDuy76/2ioc0Hi4YelEmnruqccjv4GSpEdwAA/uYxt8uXkO+1/fs7/NTGVK+a1FS0zM//83JWR8p0qno5SzPw2JcXymHPI6Ozl1foS0tnhjPsSPdf/i3I71YYc1rXVVyjkJtlLxGHGs8fu027BpC7REcxgZqNRb1Q/y542PauUAJY2Sjt7uwomrGoAOf1sHBXb5OKb2DXQfbGztjogfojDXFyz/17/9RTSrlTo77TNRNbS7ralyjdq2Ztd0uR882r1g2NECmWgygPBtBMuDy+e9n1bEiLGl/bgYzWuoeK3o7loToucvH24CqJJaqhUbxJIRycg0Gn3Ran4S99X5LjfrU9x4XrfGC7h0nXGFY/XD4ISkCJO0kMuAFT6ZSxuNo4qzbq7+hNx4LkKdzz/GKNIP55n9zimyuwTlHgLysnGIsAt7XqTjIH2cbXUSn59+0QqfKGNfKk1e38vmqv14QTWbvNrWBdfYYWOCwcqvmlcvEwg+s6zw6KfDPED3j1tUl8Xz9T7azIdNA+ebMU9+51TxeCQUKsIpCLWVU47pyJ3OEBj84Dn9cZrTlhApWbtP7VeoWPCxl/tlPOvT0f9QjGp0RMAJkGCpj4qGoQZHxF7FjZnZDGJ9PUKWo/FtD7VhyHzeAA',
+  bomb: 'data:image/webp;base64,UklGRgYEAABXRUJQVlA4WAoAAAAQAAAAJwAALwAAQUxQSKoBAAABuTJE9D8gV5IkRbKyunrgmJlJPO3s/l89e9ITmXF5FoYa6uGQ+pSICZiAo/ceXVkV06BNZ2HkhScv3NugWSUHiGiMCNAiWmHggZZYyBkWtMliqzatSN1xMiXPA09pzFNACazYxNYYKUchQERjRIDnsVUxsIgCrQvClIIIMdEaCE8IINBNAqIj/y8LIB1h4HSCQIQYFmmPKJ4VYJ4QLREFctY3kU0hxyOtCEUrjOWe83YcWsdKjteYwkJOqmcs8MxE5NSpZY5HGhMKS330nbfljYGEs2rbvgPLvJIjahEWUVI//DAyx7asSA199cHMmmuntmhEIaIGEZ5nTXzyzsyaExGAwlDfgKUoSw4c2aZZhlOBhbRSz2c/pECJMAIAILzE0FffOHvO7FqhBRiIvxBiGcbcd5/0sGPLoOLE0NiMYWnrjhzaoFgOADBNJL76JMEiIQUqC6OU+KFnQduxZ9sSTSMgLGNhoqfH27aPQW1rJDEzl3Ji27asCIA119djxDasCSnQZCEz0TdWCqyIMHAKc4XQng0xAo2KnLEwk5jLOQJAW7FpCSEEqgJWUDggNgIAAJALAJ0BKigAMAA+bSySRyQiIaEqtV1QgA2JbACdMu0BDIirHazDeQntuLdwG89z69n8Y+zVzdat+dLUMomQX33XaDTQIW2MQAgBAbTPXMpnup6tizhm/noLhKxBaFWn7HQDRywwAP79uvf8+P/XE+BN4si+Nu9FzRXgL4DKHfw99Bej7SsZfUgb8ULY/raMHZOGkEjHp1qVz2cLrS+xACEHcIFV6x017V0suk6WiZGZ04s9dI9+Tdfa1RLhn9OCbKNq5Kb8wc6m1ZFBauMMKFC5q6mV5kSlYnInu6RW0CIcmGNAtmFcGdnk5EB8MwFYNcK/yv3xG//6dAfWlAm5ih05xl+7nWcPdkDRVHwMv5uNOOfeKan7P4Es/e/4awObJR7Tq6YBca371oafr4Aqdt5ruJSs6OAvWRmso5ufyHrGpbj4bGsxAqA9yMBBeTtd0Ju8kSn5rbPibKRPurPvI5lJswENsPEaDWTLRZJawjsRvqOKXtua+ukcvQJDKEuOHvcK5zykkQHKAS7kBw/euCjnEohX3pcLq4AW+nS5k6cG7GOBGfv6/efv8c9QD9+iCJXZWQVPUT3D1KKWSX3WmshTU66uL6Ly50SBbGozYMiBXV77drZ4lWHMsyi+pEKLlVz7IAminsOzMy9hT+wvdzmeZV1znlbkJCUwkNGV9C0XV/0JZOAdSoQi82a7nJ9ItE+bl9VEoYQVyVAAUBRoQzlebGkh2Z9oRVbgmX6Ta49fctsMAAAA',
+  nami: 'data:image/webp;base64,UklGRooEAABXRUJQVlA4WAoAAAAQAAAAJwAALwAAQUxQSJgAAAABgGJt27LoTegCaN59Fw6RxAIcslMdmm7AJbtrc51ptHF3n/n+L0+IiAl4vc61llOCF7Hy46G/uX/DMH38Zj+84fiUbj6+4fnovsHkLX75b80TNlfY8CuY5ABMNzjc6ACAmybsMcqCbzUrQq59PPiZFCAgwYTf21CdaOHPXjRDPiDUowjQAan06C85CaBmpE4vfjy/mCjg91ZQOCDMAwAAkBEAnQEqKAAwAD5tKpJGpCIhoS47+ACADYloAJ0zTAYRQr0L4uBFty+dj0zP0AOlZn1/ID7HkHnCfTP9Pwg7Wm7PZU4iPqr5of+045IwroQ+nf2E+A79bP98mDv19gsZb09Fdsp6eSIZHmX/yigVrWClUhDh+QdPQeDG6mO9chWuW0qtwHOyhmX/pz0C+vEJnls2GQAA/u+PcH+C3xxJGPdUUwarL/0akmSbKwPY/v/HMzcoOZS99mNOeSRoYxO7e1CdRMfksltkym3yOZt/2HXG+T8MfLYaskjIHRPxX9b+4c1EnUq9YyMPLmziv/IVPJshNnUZRqVC3KlQytpxkwtf9btDX6gGcRmnkT9u0GG491P3RNYVa8/Yu66OBc/DxT3vq9/8f6cW4/73o4wilo9gE1mJW5Udq0xfHgpPBnr/k9zEuJQ8/cEO1bzluIQqtz8Gh8uHrz1/0NtH7ga8YVx02myn2/lwC4f5qhBj/IKBLCJeWqn+NsU79UsUm2Wr1oppZSRvr24VedYU1vK7reUlPBZ7Zt4dysQvQQ9c6HlTxx/2+OCumU1J7pcPsA1Z87+LjlbjhQEmz+PJiZw3/+f8iqr+8Uifs5MO0+FwhMkxwJYW9T3WANGJrbaox8UZKyHCPVn5I53m2Me2cdm18E3fEIwkaekUPXIgPy6+ac87H2ElujsqHlG+t8dYgxckD8vaiS76n39/Ehc80pKPDMlpagUq+nHs0gf+WK5j7m996lT2xmVUBj57kW9SwHio+rG/RPgOBs2udd+g9llw6UeLfDn0pSrCCOu8cgKBlIZXObbsOO4dXGzv91tx244qZp7ixmXCkCp1PTip1B/eywGUSs47LJxmkrU8NDgl4QkBcZbliEabwcMaMFVY4+R1FkNC6Wna/wV53rw2l6DPziDfN/tUJ07Dv+5dCgryOOYYql/x2id/WNjFXyInBPhbyeuCN6as98V/Ag+RIrzcNm9OH9+Kb60ytueWpSE2xPJIsD9eVOKEYO8X5onwOniVeIDlof8L5MXLfAsFUtmr8jDh1sYRcquLF9bw2mMNylQOSWUEZGrD2dgq/7xEtQsc6nG2kPZdiO9ct10HEQ/Zr27N9K4Ww0GpX/r0uai5CR8so0ebNFmbuiWvJBPkIHEM4WLD2sBmxviPMx6AR5Furax7T1R/a86m8j1xhxR2DPXAX3+gKSBHyXz/fRDPi249xx3aqtLzqsRb463V8c0Ff2hMX6wW//x05OUE5ePu1XOHWZfw9ZDXoZSCeUibceEUCAaJl686VkcJKWAA',
+  honoo: 'data:image/webp;base64,UklGRl4EAABXRUJQVlA4WAoAAAAQAAAAJwAALwAAQUxQSJQAAAABgGLb1vLmhhOXGTBzoqNjmSQzc0qOYSJcxa6rU+AqJsdVzN/36YqImAAgsLq6THljyQgg9sbitQrpNzbPZW+sHjLD7t2/NfejL4y8wbLAxjQAzza9TRe+8oce6dyU8bN+kcasAr/275A6DOOvgoEnEs/DEhDULv5tywnC0aPfPTVBXjr1mxklqNqK6Xy12qx33PgjVlA4IKQDAABQEQCdASooADAAPm0uj0WkIqEXHf5kQAbEtgBOmXjh89j8yKtf4T778XyXqEntuvMB5tPo53kD0AOlU8pmsQcxfriTG2XYBeDXeDK44EfU3WRTD2ix6sPZbknh2B0Bag87PP3Gpr+ABVzDoiK0+Lh9TCunaVBMBKFewUO8/y9liS222EtHJOqR1312L/+sbPcF8AAA/vTB3H67Nf8Yv+GHSX70wi8SiH/Ef902aUpQQp9Vx3rH/zvhLZ87s71VubCNKLtngBmUka3zr1dQr3r5P6yao6MmJFaqA2ePNbIxOPU1D0HfnEdqIj/+slawsdwy0U+HpZv2AG91+mA5WmdocZtoEHAc9ToxpKGYaXFa0T4juenJqMPGQtt/NyL7Dr4HDaXzTz1uJf7h0MdV9K+N2mJyDSxqPfIJQVh2v6wMonH8wH6gD81qj1laUfcaDKGJvfamKPgcXPO2OJphp+BpAt1/oeWPlD7TsjDK+zFZVb2HjCAJiNI9t/gbRmsgnfgsgp9z7XWvY+vH7tNCK5X61L9LfWKhCZtJTtOjY4GtrxszOF/5EsUsruqd0ji/8b15ZK8dzrSJSTSpLrtCSdTM3LX8dT4A5XhwiOuZ+zlqFnv6irp/KdxXtpjqHqnR9DUfHCVfc10V21juQURIfHYZMn6hOTSstKBAIS4FDynmsTMrmiLcSPKgycxTA/Uqa0H5kG6etFQ0F7F86RR4M1cHzXf5BN+AvS5N3Wq/tm7HK5zYGyZQ+mEUjg5rDELKPfkcgx+eQ430/i/Z9s8enB7FxDwQOEeEkJOtD5b1fRLyTpZ1nBNZDMi88q0mxR8NPKE0SS8x3dwZmdhn4D6qwz05PNCB9yoJC+hHRuAtsHgV8+za4k+9+B25qxQ1Q5IOIbhoChMaTMHcX9BAY6ysl00BaDLt9v//mj1u6ab+9B2m+MKFXrZu7AnwqocHiKjnfu92/x580HaAFFh+X+uQvl/eCDNmqGqhFAqsGQvWZjH3mNUjDnH4ta3WQFwtb7C/Ns1gY+P80UDKAtpeYtcWU8NMR6W/7PtgVkoRoFYkv/x08z+OtGlwZE8IKm4wx4VbxHhTIrmgonJ7y+ubbe1pfmAanolsKrKOXB9xbOHo8yOQyCLXMjUUnmLYTyfoo+molNVLjELp1f7sEoZ/lIB5NW95fm39azX+JjLcfIeJAZu9VIx1h7bPeHVpL+ASPPmOGr3+IvN6O/4s77wV5fWJJ2mBQWSAAA==',
+};
+// 次ギミック用メモの仮アイコン（Android版 ic_memo_ice / ic_memo_lightning と同じパス）
+const SVG_ICE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#81D4FA" d="M22,11h-4.17l3.24,-3.24 -1.41,-1.42L15,11h-2V9l4.66,-4.66 -1.42,-1.41L13,6.17V2h-2v4.17L7.76,2.93 6.34,4.34 11,9v2H9L4.34,6.34 2.93,7.76 6.17,11H2v2h4.17l-3.24,3.24 1.41,1.42L9,13h2v2l-4.66,4.66 1.42,1.41L11,17.83V22h2v-4.17l3.24,3.24 1.42,-1.41L13,15v-2h2l4.66,4.66 1.41,-1.42L17.83,13H22z"/></svg>';
+const SVG_LIGHTNING = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#FFD54F" d="M7,2v11h3v9l7,-12h-4l4,-8z"/></svg>';
+
+/* =========================================================
+ * 定数・モデル
+ * ========================================================= */
+const HONTO = 'HONTO', USO = 'USO';
+const EARLY = 'EARLY', LATE = 'LATE';
+const NAMI = 'NAMI', HONOO = 'HONOO';
+const FORK = 'FORK', WATER = 'WATER', SHINSO_BOMB = 'SHINSO_BOMB', BOMB_ONLY = 'BOMB_ONLY';
+
+const DEBUFF = {
+  [FORK]: { icons: [ICON.fork], label: 'フォークライトニング' },
+  [WATER]: { icons: [ICON.water], label: '水属性圧縮' },
+  [SHINSO_BOMB]: { icons: [ICON.shinso, ICON.bomb], label: '呪詛＋加速度爆弾' },
+  [BOMB_ONLY]: { icons: [ICON.bomb], label: '加速度爆弾のみ' },
+};
+const NH = {
+  [NAMI]: { icon: ICON.nami, label: 'つなみ' },
+  [HONOO]: { icon: ICON.honoo, label: 'ほのお' },
+};
+
+/**
+ * デバフはセットで付与される（水圧縮／フォーク と 呪詛＋加速度爆弾／加速度爆弾のみ）。
+ * GC1でどちらかのセットが来たら、GC2はもう一方のセットになる。
+ */
+const WATER_FORK_SET = [WATER, FORK];
+const SHINSO_BOMB_SET = [SHINSO_BOMB, BOMB_ONLY];
+function gc2DebuffCandidates(gc1) {
+  if (gc1 == null) return [...WATER_FORK_SET, ...SHINSO_BOMB_SET];
+  return WATER_FORK_SET.includes(gc1) ? SHINSO_BOMB_SET : WATER_FORK_SET;
+}
+
+function initialInput() {
+  return {
+    gc1Shinso: null,
+    nh1: { kind: null, truth: null },
+    gc1MainDebuff: null,
+    gc1Timing: null,
+    gc2Shinso: null,
+    nh2: { kind: null, truth: null },
+    gc2MainDebuff: null,
+    gc2Timing: null,
+  };
+}
+
+let input = initialInput();
+let stepIndex = 0;
+let memo = { ougi: HONTO, chokusen: HONTO }; // 次ギミック用メモ（扇・直線）
+
+/* =========================================================
+ * 判定エンジン（Android版 JudgeEngine.kt の移植）
+ * 処理順： 早デバフ → 早呪詛（GC1） → ほのお（1回目） → 遅デバフ → 遅呪詛（GC2） → つなみ（2回目）
+ * ========================================================= */
+const UNCONFIRMED = '未確定';
+const ORDER = { EARLY: 100, NH1: 200, LATE: 300, NH2: 400 };
+const slotOrder = (t) => (t === EARLY ? ORDER.EARLY : ORDER.LATE);
+const slotLabel = (t) => (t === EARLY ? '早' : '遅');
+const truthTag = (t) => (t === HONTO ? '［本当］' : t === USO ? '［嘘］' : '');
+const line = (primary, detail = null) => ({ primary, detail });
+
+function buildTimeline(s) {
+  // 早遅が未入力の間は、GC1＝早・GC2＝遅の枠に仮置きする。
+  const gcs = [
+    { name: 'GC1', timing: s.gc1Timing, slot: s.gc1Timing || EARLY, mainDebuff: s.gc1MainDebuff, truth: s.gc1Shinso, withPosition: false },
+    { name: 'GC2', timing: s.gc2Timing, slot: s.gc2Timing || LATE, mainDebuff: s.gc2MainDebuff, truth: s.gc2Shinso, withPosition: true },
+  ];
+  const rows = [];
+  for (const slot of [EARLY, LATE]) {
+    // GC1の呪詛は早の枠、GC2の呪詛は遅の枠で必ず処理される。
+    const shinsoGc = slot === EARLY ? 'GC1' : 'GC2';
+    const shinsoTruth = slot === EARLY ? s.gc1Shinso : s.gc2Shinso;
+    rows.push(...buildSlotRows(slot, gcs.filter((g) => g.slot === slot), shinsoGc, shinsoTruth));
+  }
+  // 入力は着弾順だが、タイムラインは ほのお＝1回目、つなみ＝2回目 で表示する。
+  rows.push(buildNamiHonooRow(ORDER.NH1, HONOO, '1回目', truthOf(s, HONOO)));
+  rows.push(buildNamiHonooRow(ORDER.NH2, NAMI, '2回目', truthOf(s, NAMI)));
+  return rows.sort((a, b) => a.baseOrder - b.baseOrder);
+}
+
+function truthOf(s, kind) {
+  const hit = [s.nh1, s.nh2].find((p) => p.kind === kind);
+  return hit ? hit.truth : null;
+}
+
+function buildSlotRows(slot, debuffs, shinsoGc, shinsoTruth) {
+  const shinsoRow = {
+    baseOrder: slotOrder(slot) + 50,
+    sourceLabel: `${slotLabel(slot)}：${shinsoGc}呪詛${truthTag(shinsoTruth)}（数秒後）`,
+    actionLines: [line(shinsoAction(shinsoTruth))],
+    subNote: null,
+    confirmed: shinsoTruth != null,
+  };
+  return [buildDebuffRow(slot, debuffs), shinsoRow];
+}
+
+function buildDebuffRow(slot, debuffs) {
+  if (debuffs.length === 0) {
+    return {
+      baseOrder: slotOrder(slot),
+      sourceLabel: `${slotLabel(slot)}（デバフなし）`,
+      actionLines: [line('無職')],
+      subNote: null,
+      confirmed: true,
+    };
+  }
+  const lines = debuffs.flatMap((gc) =>
+    gc.mainDebuff != null && gc.truth != null
+      ? debuffActionLines(gc.mainDebuff, gc.truth, gc.withPosition)
+      : [line(UNCONFIRMED)]
+  );
+  // GC1・GC2が同じ枠に重なった場合、同じ行動・同じ補足はまとめる。
+  const primary = [...new Set(lines.map((l) => l.primary))].join('／');
+  const details = [...new Set(lines.map((l) => l.detail).filter((d) => d != null))];
+  const timingLabel = debuffs.every((d) => d.timing != null) ? `（${slotLabel(slot)}）` : '';
+  return {
+    baseOrder: slotOrder(slot),
+    sourceLabel: debuffs.map((d) => d.name + truthTag(d.truth)).join('・') + timingLabel,
+    actionLines: [line(primary)],
+    subNote: details.length ? details.join('・') : null,
+    confirmed: debuffs.every((d) => d.mainDebuff != null && d.truth != null),
+  };
+}
+
+const spreadLine = (withPosition) =>
+  withPosition ? line('散開', 'タンク/ヒーラー西・DPS東') : line('一人受け');
+
+const stackLine = (withPosition) =>
+  withPosition ? line('頭割り', 'タンク/ヒーラー北・DPS南') : line('頭割り');
+
+const bombActionLine = (truth) => (truth === HONTO ? line('動かない') : line('動く'));
+
+function debuffActionLines(kind, truth, withPosition) {
+  switch (kind) {
+    case FORK: return [truth === HONTO ? spreadLine(withPosition) : stackLine(withPosition)];
+    case WATER: return [truth === HONTO ? stackLine(withPosition) : spreadLine(withPosition)];
+    // 加速度爆弾は動く／動かないだけ（頭割りなどの判定は付けない）
+    case SHINSO_BOMB:
+    case BOMB_ONLY: return [bombActionLine(truth)];
+  }
+  return [];
+}
+
+/** 呪詛の叫声は、自分に付与されたかどうかに関わらず本当／嘘だけで見る／見ないが決まる。 */
+const shinsoAction = (truth) => (truth === HONTO ? '見ない' : truth === USO ? '見る' : UNCONFIRMED);
+
+function buildNamiHonooRow(baseOrder, kind, occurrenceLabel, truth) {
+  const sourceLabel = `${NH[kind].label} ${occurrenceLabel}${truthTag(truth)}`;
+  if (truth == null) {
+    return { baseOrder, sourceLabel, actionLines: [line(UNCONFIRMED)], subNote: null, confirmed: false };
+  }
+  const isDonut = kind === NAMI ? truth === HONTO : truth === USO;
+  return {
+    baseOrder,
+    sourceLabel,
+    actionLines: [line(isDonut ? 'ドーナツ範囲' : 'タケノコ')],
+    subNote: isDonut ? '待て（出現後に移動）' : '即移動（時間切れですぐ）',
+    confirmed: true,
+  };
+}
+
+/* =========================================================
+ * ウィザードのステップ（Android版 Step.kt / P4ViewModel.kt の移植）
+ * ========================================================= */
+const STEPS = [
+  { id: 'GC1_SHINSO', title: 'GC1 詠唱：本当／嘘？' },
+  { id: 'NH1', title: 'つなみ・ほのお 1回目：どれ？' },
+  { id: 'GC1_MAIN_DEBUFF', title: 'GC1着弾 自分のデバフは？' },
+  { id: 'GC1_TIMING', title: 'GC1デバフの処理タイミングは？', subtitle: '本当／嘘に関わらず毎回選んでください' },
+  { id: 'GC2_SHINSO', title: 'GC2 詠唱：本当／嘘？' },
+  { id: 'NH2_TRUTH', title: 'つなみ・ほのお 2回目：本当／嘘？', subtitle: '種別は1回目の逆（自動）。本当／嘘だけ選んでください' },
+  { id: 'GC2_MAIN_DEBUFF', title: 'GC2着弾 自分のデバフは？' },
+  { id: 'GC2_TIMING', title: 'GC2デバフの処理タイミングは？', subtitle: '本当／嘘に関わらず毎回選んでください' },
+];
+
+/** 呪詛＋加速度爆弾を受けた場合は早遅が固定（GC1＝早、GC2＝遅）のため、早遅ステップをスキップする。 */
+function isStepApplicable(step, s) {
+  if (step.id === 'GC1_TIMING') return s.gc1MainDebuff !== SHINSO_BOMB;
+  if (step.id === 'GC2_TIMING') return s.gc2MainDebuff !== SHINSO_BOMB;
+  return true;
+}
+const applicableStepCount = (s) => STEPS.filter((st) => isStepApplicable(st, s)).length;
+const currentStepPosition = (idx, s) =>
+  STEPS.slice(0, Math.min(idx + 1, STEPS.length)).filter((st) => isStepApplicable(st, s)).length;
+
+function advance() {
+  let idx = stepIndex + 1;
+  while (idx < STEPS.length && !isStepApplicable(STEPS[idx], input)) idx++;
+  stepIndex = idx;
+  render();
+}
+
+function goBack() {
+  let idx = stepIndex - 1;
+  while (idx > 0 && !isStepApplicable(STEPS[idx], input)) idx--;
+  if (idx >= 0) stepIndex = idx;
+  render();
+}
+
+function restart() {
+  input = initialInput();
+  memo = { ougi: HONTO, chokusen: HONTO };
+  stepIndex = 0;
+  render();
+}
+
+const opposite = (kind) => (kind === NAMI ? HONOO : NAMI);
+
+const answer = {
+  gc1Shinso(truth) { input.gc1Shinso = truth; advance(); },
+  nh1(kind, truth) {
+    // 2回目の種別は必ず逆になるため、ここで自動確定する。
+    input.nh1 = { kind, truth };
+    input.nh2 = { ...input.nh2, kind: opposite(kind) };
+    advance();
+  },
+  gc1MainDebuff(kind) {
+    // 呪詛＋加速度爆弾の場合、GC1は必ず早
+    input.gc1MainDebuff = kind;
+    input.gc1Timing = kind === SHINSO_BOMB ? EARLY : null;
+    advance();
+  },
+  gc1Timing(t) { input.gc1Timing = t; advance(); },
+  gc2Shinso(truth) { input.gc2Shinso = truth; advance(); },
+  nh2Truth(truth) { input.nh2 = { ...input.nh2, truth }; advance(); },
+  gc2MainDebuff(kind) {
+    // 呪詛＋加速度爆弾の場合、GC2は必ず遅
+    input.gc2MainDebuff = kind;
+    input.gc2Timing = kind === SHINSO_BOMB ? LATE : null;
+    advance();
+  },
+  gc2Timing(t) { input.gc2Timing = t; advance(); },
+};
+
+/* =========================================================
+ * 描画
+ * ========================================================= */
+const app = document.getElementById('app');
+
+function el(tag, attrs = {}, children = []) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k === 'text') e.textContent = v;
+    else if (k === 'html') e.innerHTML = v;
+    else if (k === 'onclick') e.addEventListener('click', v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const c of [].concat(children)) if (c) e.appendChild(c);
+  return e;
+}
+
+function render() {
+  app.replaceChildren();
+  if (stepIndex >= STEPS.length) renderResult();
+  else renderWizard(STEPS[stepIndex]);
+}
+
+function renderWizard(step) {
+  const canGoBack = stepIndex > 0;
+  app.appendChild(el('div', { class: 'topbar' }, [
+    el('button', { class: 'text-btn', text: '← 戻る', disabled: !canGoBack, onclick: goBack }),
+    el('div', { class: 'progress', text: `${currentStepPosition(stepIndex, input)} / ${applicableStepCount(input)}` }),
+    el('button', { class: 'text-btn', text: '最初から', onclick: restart }),
+  ]));
+  app.appendChild(el('div', { class: 'title', text: step.title }));
+  if (step.subtitle) app.appendChild(el('div', { class: 'subtitle', text: step.subtitle }));
+  app.appendChild(stepChoices(step));
+}
+
+function stepChoices(step) {
+  switch (step.id) {
+    case 'GC1_SHINSO': return truthChoices(answer.gc1Shinso);
+    case 'NH1': return namiHonooChoices(answer.nh1);
+    case 'GC1_MAIN_DEBUFF': return debuffChoices(answer.gc1MainDebuff, gc2DebuffCandidates(null));
+    case 'GC1_TIMING': return timingChoices(answer.gc1Timing);
+    case 'GC2_SHINSO': return truthChoices(answer.gc2Shinso);
+    case 'NH2_TRUTH': return truthChoices(answer.nh2Truth);
+    // GC2はGC1と別セットの2択に絞る
+    case 'GC2_MAIN_DEBUFF': return debuffChoices(answer.gc2MainDebuff, gc2DebuffCandidates(input.gc1MainDebuff));
+    case 'GC2_TIMING': return timingChoices(answer.gc2Timing);
+  }
+}
+
+function truthChoices(onSelect) {
+  return el('div', { class: 'choices' }, [
+    el('button', { class: 'big-btn honto', text: '本当', onclick: () => onSelect(HONTO) }),
+    el('button', { class: 'big-btn uso', text: '嘘', onclick: () => onSelect(USO) }),
+  ]);
+}
+
+function timingChoices(onSelect) {
+  return el('div', { class: 'choices' }, [
+    el('button', { class: 'big-btn early', text: '早', onclick: () => onSelect(EARLY) }),
+    el('button', { class: 'big-btn late', text: '遅', onclick: () => onSelect(LATE) }),
+  ]);
+}
+
+function iconButton(icons, label, onclick, extraClass = '') {
+  const cls = ['icon-btn', icons.length >= 2 ? 'multi' : '', extraClass].filter(Boolean).join(' ');
+  return el('button', { class: cls, onclick }, [
+    el('div', { class: 'icons' }, icons.map((src) => el('img', { src, alt: '' }))),
+    el('div', { class: 'label', text: label }),
+  ]);
+}
+
+/** 自分に付くデバフを選ばせる。GC1は4択（2×2）、GC2は別セットの2択（1段）。 */
+function debuffChoices(onSelect, candidates) {
+  const rows = [];
+  for (let i = 0; i < candidates.length; i += 2) rows.push(candidates.slice(i, i + 2));
+  return el('div', { class: 'choices grid' }, rows.map((kinds) =>
+    el('div', { class: 'row' }, kinds.map((k) =>
+      iconButton(DEBUFF[k].icons, DEBUFF[k].label, () => onSelect(k))))));
+}
+
+/** つなみ・ほのおの種別と本当／嘘を1タップで選ぶ2×2の4択（行＝種別、列＝本当／嘘）。 */
+function namiHonooChoices(onSelect) {
+  return el('div', { class: 'choices grid' }, [NAMI, HONOO].map((kind) =>
+    el('div', { class: 'row' }, [HONTO, USO].map((truth) =>
+      iconButton(
+        [NH[kind].icon],
+        `${NH[kind].label}\n${truth === HONTO ? '本当' : '嘘'}`,
+        () => onSelect(kind, truth),
+        `colored ${truth === HONTO ? 'honto' : 'uso'}`
+      )))));
+}
+
+function renderResult() {
+  const timeline = buildTimeline(input);
+  app.appendChild(el('div', { class: 'result-head' }, [
+    el('h1', { text: '行動タイムライン' }),
+    el('button', { class: 'close-btn', text: '閉じる（入力に戻る）', onclick: restart }),
+  ]));
+  const sizeClass = timeline.length <= 4 ? 'rows-4' : timeline.length === 5 ? 'rows-5' : '';
+  app.appendChild(el('div', { class: `timeline ${sizeClass}` }, timeline.map(timelineCard)));
+  app.appendChild(el('div', { class: 'memo' }, [
+    memoButton(SVG_ICE, '扇', memo.ougi, () => { memo.ougi = memo.ougi === HONTO ? USO : HONTO; render(); }),
+    memoButton(SVG_LIGHTNING, '直線', memo.chokusen, () => { memo.chokusen = memo.chokusen === HONTO ? USO : HONTO; render(); }),
+  ]));
+}
+
+function timelineCard(row) {
+  const body = el('div', { class: 'body' }, [el('div', { class: 'small', text: row.sourceLabel })]);
+  for (const l of row.actionLines) {
+    body.appendChild(el('div', { class: 'line' }, [
+      el('div', { class: 'primary', text: l.primary }),
+      l.detail ? el('div', { class: 'small', text: l.detail }) : null,
+    ]));
+  }
+  if (row.subNote) body.appendChild(el('div', { class: 'small', text: row.subNote }));
+  return el('div', { class: `card${row.confirmed ? '' : ' pending'}` }, [el('div', { class: 'bar' }), body]);
+}
+
+/** 次ギミック用メモ。タップで 踏まない（本当）⇔ 踏む（嘘）を切り替える。 */
+function memoButton(svg, name, truth, onclick) {
+  const isHonto = truth === HONTO;
+  return el('button', { class: `memo-btn ${isHonto ? 'honto' : 'uso'}`, onclick }, [
+    el('span', { html: svg }),
+    el('div', { class: 'txt' }, [
+      el('div', { class: 'name', text: name }),
+      el('div', { class: 'val', text: isHonto ? '踏まない' : '踏む' }),
+    ]),
+  ]);
+}
+
+render();
+</script>
+</body>
+</html>
